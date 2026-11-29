@@ -13,14 +13,14 @@
   --cream-50: #fffbf3;
   --cream-100: #f7f3ea;
   --cream-200: #e8e1cf;
-  --brass-500: #f4c95d;
-  --brass-400: #ffd877;
-  --brass-ink: #17130a;
+  --blue-500: #6ea8fe;
+  --blue-400: #93bdff;
+  --blue-ink: #081426;
+  --blue-900: #0f1825;
+  --blue-700: #1b365d;
   --sage-900: #172419;
   --sage-700: #315f3a;
   --sage-300: #8fe39e;
-  --amber-900: #25230f;
-  --amber-700: #5d4d1b;
   --rust-500: #f06464;
   --bg: var(--ink-900);
   --bg-panel: var(--ink-800);
@@ -34,9 +34,9 @@
   --border: var(--steel-600);
   --border-subtle: var(--steel-700);
   --border-strong: var(--steel-500);
-  --accent: var(--brass-500);
-  --accent-hover: var(--brass-400);
-  --accent-ink: var(--brass-ink);
+  --accent: var(--blue-500);
+  --accent-hover: var(--blue-400);
+  --accent-ink: var(--blue-ink);
   --danger: var(--rust-500);
   --font-serif: "EB Garamond", "Iowan Old Style", Georgia, serif;
   --font-sans: Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -244,10 +244,10 @@ body.lavish {
   gap: 6px;
   height: 34px;
   padding: 0 10px;
-  border: 1px solid rgba(244, 201, 93, 0.35);
+  border: 1px solid rgba(110, 168, 254, 0.35);
   border-radius: 9px;
-  background: rgba(37, 35, 15, 0.72);
-  color: var(--brass-400);
+  background: rgba(15, 24, 37, 0.72);
+  color: var(--blue-400);
   font-family: inherit;
   font-size: var(--text-sm);
   font-weight: var(--w-bold);
@@ -256,8 +256,8 @@ body.lavish {
 }
 .warnings-button:hover:not(:disabled),
 .warnings-button[aria-expanded="true"] {
-  border-color: rgba(244, 201, 93, 0.6);
-  background: rgba(93, 77, 27, 0.5);
+  border-color: rgba(110, 168, 254, 0.6);
+  background: rgba(27, 54, 93, 0.5);
   color: var(--accent-hover);
 }
 .warnings-button:disabled {
@@ -418,7 +418,7 @@ body.lavish {
 }
 .warning-chip.status-queued,
 .warning-chip.status-unverified {
-  border-color: rgba(244, 201, 93, 0.4);
+  border-color: rgba(110, 168, 254, 0.4);
   color: var(--accent);
 }
 .warning-chip.status-recurring,
@@ -721,7 +721,7 @@ body.lavish {
   padding: 0 5px;
   border-radius: 9px;
   background: var(--accent);
-  color: var(--brass-ink);
+  color: var(--blue-ink);
   font: 700 11px/18px var(--font-sans);
   text-align: center;
 }
@@ -1401,10 +1401,10 @@ body.panel-resizing iframe {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* A selected range keeps the artifact's own highlight: brass means attention is here. */
+/* A selected range keeps the artifact's own highlight: the accent means attention is here. */
 .anchor-excerpt.text {
-  background: rgba(244, 201, 93, 0.22);
-  box-shadow: 0 0 0 1px rgba(244, 201, 93, 0.35);
+  background: rgba(110, 168, 254, 0.22);
+  box-shadow: 0 0 0 1px rgba(110, 168, 254, 0.35);
   color: var(--fg);
   border-radius: 3px;
   padding: 0 3px;
@@ -1705,9 +1705,9 @@ body.panel-resizing iframe {
 }
 .send-hint.persistent {
   padding: var(--space-4);
-  border: 1px solid var(--amber-700);
+  border: 1px solid var(--blue-700);
   border-radius: var(--radius-sm);
-  background: var(--amber-900);
+  background: var(--blue-900);
   color: var(--accent-hover);
 }
 .send-hint[hidden] {
@@ -2031,10 +2031,10 @@ body.layout-gate-active iframe#artifact {
 }
 @keyframes dock-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(244, 201, 93, 0.55);
+    box-shadow: 0 0 0 0 rgba(110, 168, 254, 0.55);
   }
   100% {
-    box-shadow: 0 0 0 10px rgba(244, 201, 93, 0);
+    box-shadow: 0 0 0 10px rgba(110, 168, 254, 0);
   }
 }
 

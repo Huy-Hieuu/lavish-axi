@@ -16,7 +16,7 @@ body {
     "Segoe UI",
     sans-serif;
   background: #fffbf3;
-  color: #17130a;
+  color: #0f1115;
 }
 
 body[data-lavish-whiteboard-theme="dark"] {
@@ -67,12 +67,12 @@ body[data-lavish-whiteboard-theme="dark"] {
   font-weight: 700;
   font-size: 13px;
   cursor: pointer;
-  background: #f4c95d;
-  color: #17130a;
+  background: #6ea8fe;
+  color: #081426;
 }
 
 #wbHeader button:hover {
-  background: #ffd877;
+  background: #93bdff;
 }
 
 #wbHeader button:disabled {
@@ -89,8 +89,8 @@ body[data-lavish-whiteboard-theme="dark"] {
 }
 
 .wb-banner-warn {
-  background: rgba(244, 201, 93, 0.18);
-  border-bottom-color: rgba(244, 201, 93, 0.55);
+  background: rgba(110, 168, 254, 0.18);
+  border-bottom-color: rgba(110, 168, 254, 0.55);
 }
 
 .wb-banner button {
@@ -124,7 +124,7 @@ body[data-lavish-whiteboard-theme="dark"] {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(23, 19, 10, 0.42);
+  background: rgba(15, 17, 21, 0.42);
 }
 
 .wb-link-confirm[hidden] {
@@ -138,7 +138,7 @@ body[data-lavish-whiteboard-theme="dark"] {
   border: 1px solid rgba(128, 128, 128, 0.45);
   border-radius: 12px;
   background: #fffbf3;
-  box-shadow: 0 16px 42px rgba(23, 19, 10, 0.26);
+  box-shadow: 0 16px 42px rgba(15, 17, 21, 0.26);
 }
 
 .wb-link-confirm-title {
@@ -186,12 +186,12 @@ body[data-lavish-whiteboard-theme="dark"] {
 
 #wbLinkConfirmOpen {
   border-color: transparent;
-  background: #f4c95d;
-  color: #17130a;
+  background: #6ea8fe;
+  color: #081426;
 }
 
 #wbLinkConfirmOpen:hover {
-  background: #ffd877;
+  background: #93bdff;
 }
 
 body[data-lavish-whiteboard-theme="dark"] .wb-link-confirm-card {
@@ -237,9 +237,9 @@ body[data-lavish-whiteboard-theme="dark"] #wbFullscreen:hover,
   letter-spacing: 0.04em;
   padding: 6px 12px;
   border-radius: 999px;
-  background: rgba(23, 19, 10, 0.72);
-  color: #f4c95d;
-  border: 1px solid rgba(244, 201, 93, 0.55);
+  background: rgba(15, 17, 21, 0.72);
+  color: #6ea8fe;
+  border: 1px solid rgba(110, 168, 254, 0.55);
   opacity: 0.85;
 }
 
