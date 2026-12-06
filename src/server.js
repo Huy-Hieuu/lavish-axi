@@ -38,7 +38,7 @@ import {
 import * as artifactRevisions from "./artifact-revisions.js";
 import * as mermaidNode from "./mermaid-node.js";
 import * as tableCellHelpers from "./table-cell.js";
-import { extractMermaidSources, whiteboardSourceHash } from "./mermaid-source.js";
+import { extractDiagramSources, mermaidSourceHash, whiteboardSourceHash } from "./mermaid-source.js";
 import { createExcalidrawLibraryCache, excalidrawLibrariesDir } from "./whiteboard-library-store.js";
 import { parseLibraryIconDirectives } from "./whiteboard-libraries.js";
 import {
@@ -1737,10 +1737,11 @@ export async function serve({
     }
   });
 
-  // Mermaid sources for a session's artifact, extracted from the HTML on disk
-  // in document order so `index` matches the browser's `.mermaid` element
-  // order. The hash feeds whiteboard staleness detection.
-  app.get("/api/:key/mermaid-sources", async (req, res, next) => {
+  // Editable diagram sources (Mermaid and diagram-design SVGs) for a session's
+  // artifact, extracted from the HTML on disk in document order so `index`
+  // matches the browser's diagram element order. The hash feeds whiteboard
+  // staleness detection.
+  app.get("/api/:key/diagram-sources", async (req, res, next) => {
     try {
       const session = await store.findByKey(req.params.key);
       if (!session) {
@@ -1749,14 +1750,18 @@ export async function serve({
       }
       if (refuseNonHtmlArtifact(session, res)) return;
       const html = await readFile(session.file, "utf8").catch(() => "");
-      const extracted = extractMermaidSources(html);
-      const usesLibraries = extracted.some(({ source }) => parseLibraryIconDirectives(source).length > 0);
+      const extracted = extractDiagramSources(html);
+      const usesLibraries = extracted.some(
+        ({ kind, source }) => kind === "mermaid" && parseLibraryIconDirectives(source).length > 0,
+      );
       const snapshot = usesLibraries ? await loadExcalidrawLibraries(libraryDir) : null;
       const libraries = snapshot ? snapshot.libraries : [];
-      const sources = extracted.map(({ index, source }) => ({
+      const sources = extracted.map(({ index, kind, source, model }) => ({
         index,
+        kind,
         source,
-        hash: whiteboardSourceHash(source, libraries),
+        hash: kind === "mermaid" ? whiteboardSourceHash(source, libraries) : mermaidSourceHash(source),
+        ...(model ? { model } : {}),
       }));
       // The chrome compares this with /api/whiteboard-libraries' version: a
       // library file that changed between the two requests means the frame's

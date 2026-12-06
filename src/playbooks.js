@@ -9,8 +9,8 @@ export const PLAYBOOKS = [
     id: "diagram",
     use_when: "Explain relationships, flows, state, architecture, and concepts with illustrations",
     choose: [
-      "Default to hand-authored inline SVG: it gives proportion, emphasis, spatial metaphor, and annotation-ready structure that generated layouts cannot.",
-      "Use Mermaid only when the user asks for an editable whiteboard: rendered Mermaid in a `.mermaid` container becomes an Excalidraw whiteboard in the Lavish browser.",
+      "Default to diagram-design (https://github.com/cathrynlavery/diagram-design): a hand-authored inline SVG in its editorial style gives proportion, emphasis, spatial metaphor, and annotation-ready structure that generated layouts cannot. Mark it with the edit contract from `lavish-axi design` (`diagram_editing`) so the reviewer can edit it in the browser and send the changes back.",
+      "Fall back to Mermaid in a `.mermaid` container only when the user asks for Mermaid, the graph is too large to place by hand, or diagram-design has no matching diagram type: rendered Mermaid becomes an editable Excalidraw whiteboard in the Lavish browser.",
       "For large systems, draw a small overview illustration and put detail in module cards below it, instead of one dense auto-laid graph.",
     ],
     structure: [
@@ -25,9 +25,10 @@ export const PLAYBOOKS = [
       "Color through currentColor and the page's CSS custom properties so figures follow the artifact's light and dark themes.",
       "Give every meaningful node, edge, and region a stable id and a <title> so reviewers can annotate precisely.",
       "Keep labels to a few words and put prose beside the figure in HTML - SVG text does not wrap, so short labels are also the overflow discipline.",
-      "Keep figures self-contained: no external images, fonts, or scripts, so exports render offline.",
+      "Keep figures self-contained: no external images, fonts, or scripts, so exports render offline. Drop diagram-design's Google Fonts <link> and keep its font-family fallbacks.",
+      "Write the edit contract attributes (`data-lavish-diagram`, `data-lavish-node`, `data-lavish-edge`, `data-lavish-zone`) into the file, never from script, and keep their ids stable across revisions: change sets name nodes and edges by them.",
       "Render-verify before serving: screenshot the artifact in light, dark, and a narrow viewport - the layout audit deliberately skips SVG interiors.",
-      "When the user asked for a whiteboard, initialize Mermaid theme-aware with the `lavish-axi design` snippet rather than hardcoding one theme; to show flowchart nodes as icons from the user's Excalidraw libraries, follow `whiteboard_tooling.library_icons` there.",
+      "When a diagram falls back to Mermaid, initialize Mermaid theme-aware with the `lavish-axi design` snippet rather than hardcoding one theme; to show flowchart nodes as icons from the user's Excalidraw libraries, follow `whiteboard_tooling.library_icons` there.",
     ],
     pitfalls: [
       "Do not cram every file or function into one figure when a layered explanation would be clearer.",

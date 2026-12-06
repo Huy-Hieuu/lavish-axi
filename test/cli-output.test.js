@@ -402,9 +402,10 @@ test("design output prints copy-pasteable CDN URLs so agents can opt in to Daisy
     /^https:\/\/cdn\.jsdelivr\.net\/npm\/@tailwindcss\/browser@\d+\.\d+\.\d+\/dist\/index\.global\.js$/,
   );
   assert.match(output.design.other_design_systems, /different design system|other design system/i);
-  assert.match(output.whiteboard_tooling.use_when, /^Opt-in only/);
-  assert.match(output.whiteboard_tooling.use_when, /asks for an editable whiteboard/);
-  assert.match(output.whiteboard_tooling.use_when, /hand-authored inline SVG per the diagram playbook/);
+  assert.match(output.whiteboard_tooling.use_when, /^Fallback/);
+  assert.match(output.whiteboard_tooling.use_when, /asks for Mermaid/);
+  assert.match(output.diagram_editing.use_when, /^Default for every diagram/);
+  assert.match(output.diagram_editing.use_when, /diagram-design/);
   assert.match(output.whiteboard_tooling.mermaid_cdn_snippet, /cdn\.jsdelivr\.net\/npm\/mermaid@\d+\.\d+\.\d+/);
   assert.match(output.whiteboard_tooling.mermaid_cdn_snippet, /mermaid\.initialize/);
   assert.match(
@@ -477,11 +478,11 @@ test("explanation playbook routes understanding of existing things and separates
   assert.ok(output.playbook.pitfalls.some((item) => /inferred reasoning as verified fact/i.test(item)));
 });
 
-test("diagram playbook defaults to hand-authored SVG and names the anti-patterns", () => {
+test("diagram playbook defaults to diagram-design SVG and names the anti-patterns", () => {
   const output = createPlaybookOutput(["diagram"]);
 
-  assert.ok(output.playbook.choose.some((item) => /Default to hand-authored inline SVG/.test(item)));
-  assert.ok(output.playbook.choose.some((item) => /only when the user asks for an editable whiteboard/i.test(item)));
+  assert.ok(output.playbook.choose.some((item) => /Default to diagram-design/.test(item)));
+  assert.ok(output.playbook.choose.some((item) => /Fall back to Mermaid/.test(item) && /asks for Mermaid/.test(item)));
   assert.ok(output.playbook.pitfalls.some((item) => /hand-build boxes-and-arrows/i.test(item)));
   assert.ok(output.playbook.pitfalls.some((item) => /div\/flexbox/i.test(item)));
   assert.ok(output.playbook.pitfalls.some((item) => /reach for Mermaid to save authoring effort/i.test(item)));
@@ -1997,7 +1998,7 @@ test("a fatal artifact failure is the only thing that reaches the agent without 
   assert.match(output.next_step, /artifact-asset-unavailable/);
 });
 
-test("whiteboard feedback tells agents to read the summary, inspect files when needed, and update the Mermaid source", () => {
+test("whiteboard feedback tells agents to read the change set, inspect files when needed, and update the diagram source", () => {
   const output = createPollOutput({
     file: "/tmp/report.html",
     response: {
@@ -2026,11 +2027,14 @@ test("whiteboard feedback tells agents to read the summary, inspect files when n
   });
 
   assert.match(output.next_step, /whiteboard edits \(tag "whiteboard"\)/);
-  assert.match(output.next_step, /read the edit summary in the prompt text first/);
+  assert.match(output.next_step, /read the change lines in the prompt text first/);
+  assert.match(output.next_step, /target\.changes/);
   assert.match(output.next_step, /scenePath/);
   assert.match(output.next_step, /previewPath/);
-  assert.match(output.next_step, /Mermaid source stays authoritative/);
-  assert.match(output.next_step, /never try to write the \.excalidraw scene back/);
+  assert.match(output.next_step, /diagram source stays authoritative/);
+  assert.match(output.next_step, /"diagram-design", edit the inline <svg data-lavish-diagram>/);
+  assert.match(output.next_step, /for "mermaid", update the Mermaid text/);
+  assert.match(output.next_step, /Never try to write the \.excalidraw scene back/);
 });
 
 test("image-attachment feedback tells agents to open the local image paths", () => {

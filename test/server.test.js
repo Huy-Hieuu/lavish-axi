@@ -2618,7 +2618,7 @@ test("leftover non-HTML sessions are refused before any session.file content rea
       headers: { "content-type": "application/json", origin: base },
       body: JSON.stringify({}),
     });
-    const mermaid = await fetch(`${base}/api/${key}/mermaid-sources`);
+    const mermaid = await fetch(`${base}/api/${key}/diagram-sources`);
     const chrome = await fetch(`${base}/session/${key}`);
     assert.equal(documentResponse.status, 403);
     assert.doesNotMatch(await documentResponse.text(), /outside-secret/);

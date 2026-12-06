@@ -4,6 +4,7 @@
 // normal module imports in the bundled whiteboard frame (unlike mermaid-node.js
 // helpers, these are never serialized with `.toString()`).
 
+import { DIAGRAM_KINDS, normalizeDiagramChangeSet } from "./diagram-change-set.js";
 import { LIBRARY_REF_CUSTOM_DATA_KEY, mermaidHeaderLine, parseLibraryIconDirectives } from "./whiteboard-libraries.js";
 
 export const WHITEBOARD_PROMPT_TAG = "whiteboard";
@@ -999,7 +1000,8 @@ function boundedInt(value, max = 10_000) {
 // browser, mirroring `normalizeMermaidNodeTarget`: unknown or hostile fields
 // are stripped to a fixed shape before the target reaches state.json and the
 // agent. Paths are produced server-side, but re-normalizing keeps the store
-// safe against arbitrary POSTed prompt bodies.
+// safe against arbitrary POSTed prompt bodies. `changes` is the structured
+// diagram change set (diagram-change-set.js), null for image-fallback scenes.
 export function normalizeExcalidrawSceneTarget(target) {
   const stats = target.stats && typeof target.stats === "object" && !Array.isArray(target.stats) ? target.stats : {};
   return {
@@ -1010,6 +1012,8 @@ export function normalizeExcalidrawSceneTarget(target) {
     scenePath: String(target.scenePath || ""),
     previewPath: String(target.previewPath || ""),
     imageFallback: Boolean(target.imageFallback),
+    diagramKind: DIAGRAM_KINDS.includes(target.diagramKind) ? target.diagramKind : "mermaid",
     stats: Object.fromEntries(STAT_KEYS.map((key) => [key, boundedInt(stats[key])])),
+    changes: normalizeDiagramChangeSet(target.changes),
   };
 }

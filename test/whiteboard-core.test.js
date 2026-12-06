@@ -420,7 +420,9 @@ test("normalizeExcalidrawSceneTarget strips to the fixed shape", () => {
     scenePath: "/state/whiteboards/k/2.excalidraw",
     previewPath: "/state/whiteboards/k/2.png",
     imageFallback: false,
+    diagramKind: "diagram-design",
     stats: { added: 3, removed: 1, moved: 2, relabeled: 1, drawn: 4 },
+    changes: { kind: "diagram-design", nodes: { removed: [{ id: "cms", label: "CMS", extra: 1 }] } },
     injected: "nope",
     __proto__: null,
   });
@@ -432,7 +434,20 @@ test("normalizeExcalidrawSceneTarget strips to the fixed shape", () => {
     scenePath: "/state/whiteboards/k/2.excalidraw",
     previewPath: "/state/whiteboards/k/2.png",
     imageFallback: false,
+    diagramKind: "diagram-design",
     stats: { added: 3, removed: 1, moved: 2, relabeled: 1, drawn: 4 },
+    changes: {
+      version: 1,
+      kind: "diagram-design",
+      nodes: { added: [], removed: [{ id: "cms", label: "CMS" }], renamed: [], moved: [], restyled: [] },
+      edges: { added: [], removed: [], reconnected: [], relabeled: [] },
+      zones: { added: [], removed: [], renamed: [] },
+      groups: { added: [], removed: [] },
+      notes: [],
+      drawings: 0,
+      other: 0,
+      truncated: false,
+    },
   });
 });
 
@@ -446,6 +461,8 @@ test("normalizeExcalidrawSceneTarget coerces hostile values to bounded safe ones
   assert.equal(out.diagramId, "42");
   assert.equal(out.scenePath, "");
   assert.equal(out.imageFallback, false);
+  assert.equal(out.diagramKind, "mermaid");
+  assert.equal(out.changes, null);
   assert.deepEqual(out.stats, { added: 0, removed: 10_000, moved: 0, relabeled: 3, drawn: 0 });
 });
 

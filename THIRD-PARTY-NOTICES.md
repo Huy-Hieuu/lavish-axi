@@ -57,6 +57,15 @@ The Xiaolai family (CJK glyphs) is intentionally not vendored; Excalidraw falls 
 | `daisyui.css`, `daisyui-themes.css` (daisyUI)     | MIT     |
 | `tailwindcss-browser.js` (`@tailwindcss/browser`) | MIT     |
 
+## Adapted into `src/design-reference.js` and `docs/diagram-editing-demo.html`
+
+| Source                                                                       | License | Copyright                         |
+| ---------------------------------------------------------------------------- | ------- | --------------------------------- |
+| [diagram-design](https://github.com/cathrynlavery/diagram-design) SVG styles | MIT     | Copyright (c) 2025 Cathryn Lavery |
+
+The edit contract example (`DIAGRAM_EDIT_CONTRACT_SNIPPET`) and the demo board's diagram follow diagram-design's architecture template: node, zone, and arrow markup and styling.
+The MIT license text above applies.
+
 ## Pre-publication audit note
 
 Font license attributions above were compiled from each family's upstream project.

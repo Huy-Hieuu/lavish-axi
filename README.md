@@ -31,10 +31,10 @@ HTML is the new markdown. Lavish is the new editor for your HTML artifacts.
 Agents are good at producing rich HTML artifacts, but the human-agent collaboration loop on such artifacts is lacking and falls back into screenshots and long responses for “tell me what to change.”
 That loses the thing HTML is best at: interactivity.
 
-Lavish Editor opens agent-generated HTML files in a local browser, lets you pinpoint elements and selected text, edit diagrams your agent authored as Mermaid whiteboards, and send feedback to the agent to address.
+Lavish Editor opens agent-generated HTML files in a local browser, lets you pinpoint elements and selected text, edit the diagrams your agent drew as whiteboards, and send feedback to the agent to address.
 
 - **Local-first** - Review local HTML artifacts with a local CLI and no cloud dependency in the core feedback loop; hosted sharing through third-party ht-ml.app is explicit and opt-in.
-- **Human-AI collaboration** - Annotate elements and selected text ranges, edit Mermaid whiteboard diagrams, and send messages to the agent without leaving Lavish Editor.
+- **Human-AI collaboration** - Annotate elements and selected text ranges, edit diagrams as whiteboards, and send messages to the agent without leaving Lavish Editor.
 - **Battery included** - Lavish Editor teaches your agent good visualization for common use cases such as product or technical plans, design explorations and more out of the box.
 
 Lavish Editor is an [AXI](https://axi.md), which means -
@@ -162,7 +162,7 @@ pnpm link
 - **Portable artifacts** - The artifact runs in a sandboxed iframe while Lavish injects a small SDK for annotations, snapshots, feedback controls, and render-time layout checks.
   Author-defined links and popups can open in top-level tabs, while artifact documents remain sandboxed without same-origin access.
   Lavish does not inject any design system, so the saved HTML file renders identically whether you open it through `lavish-axi` or directly in a browser.
-  Run `lavish-axi design` for the single source of agent-facing design guidance, including optional CDN snippets and the whiteboard (Mermaid) opt-in snippet.
+  Run `lavish-axi design` for the single source of agent-facing design guidance, including optional CDN snippets, the diagram edit contract, and the Mermaid fallback snippet.
 - **Self-paint warning** - `lavish-axi <html-file>`, `export`, and `share` run a render-free check for artifacts missing an explicit page background and return a one-line `self_paint_warning`.
   The check fails open - any stylesheet link, `@import`, Tailwind runtime script, `color-scheme`, or `html`/`body`/`:root` background signal suppresses it - and it never blocks the open.
 - **Open-time layout gate** - The browser chrome masks an artifact only while the real in-iframe audit waits for fonts and final geometry.
@@ -239,15 +239,66 @@ pnpm link
   As a browser-side abuse guard, each chrome page allows 30 upload attempts per rolling minute, 4 uploads in flight at once, and 256 MiB of attempted image bytes over its lifetime; rejected uploads stay visible for retry or removal.
   Unreferenced attachments expire after `LAVISH_AXI_ATTACHMENT_TTL_MS` (default 7 days; `0`/`off` disables); `LAVISH_AXI_MAX_ATTACHMENT_DISK_MB` (default 512 MiB; `0`/`off` disables) caps total attachment disk and may evict older unreferenced images sooner.
   The cap is enforced when an image is uploaded, not just periodically: the upload first reclaims unreferenced files (oldest first, and never one added within the last hour), and if it still would not fit, that upload is refused with a storage-full error on its chip instead of discarding an image the user is about to send.
-- **Mermaid diagrams** - Whiteboards are an opt-in: agents author a diagram as Mermaid only when you ask for an editable whiteboard, and hand-authored inline SVG illustrations are the default figure medium otherwise.
-  In the Lavish browser, every rendered Mermaid diagram in a `.mermaid` container becomes an embedded editable Excalidraw whiteboard.
-  Click a diagram to unlock editing, and use its Fullscreen action to edit it over the whole viewport.
+- **Editable diagrams** - Agents draw diagrams with [diagram-design](https://github.com/cathrynlavery/diagram-design) as inline SVG by default, and mark them with a small edit contract (`data-lavish-diagram`, `data-lavish-node`, `data-lavish-edge`, `data-lavish-zone`; see `lavish-axi design`).
+  Mermaid in a `.mermaid` container is the fallback, for when you ask for Mermaid, the graph is too large to place by hand, or diagram-design has no matching diagram type.
+  In the Lavish browser, each marked SVG gets an **Edit diagram** button that opens it as an Excalidraw whiteboard over the whole viewport.
+  Every rendered Mermaid diagram becomes an embedded editable whiteboard: click it to unlock editing, and use its Fullscreen action to edit it over the whole viewport.
+  Select and move shapes, add a component from the **Add component** palette (the node kinds the diagram already uses), delete, rename (double-click), connect or disconnect arrows, and group, with undo, redo, and **Discard edits** to return to the source.
   Whiteboard scenes autosave locally.
-  If a live reload changes the Mermaid source, an unmodified whiteboard silently re-converts to the new diagram. If the reviewer had edited the scene, reopening it lets them re-convert and discard the saved edits or keep editing the saved scene.
-  Use **Queue feedback** to add a bounded edit summary plus local `.excalidraw` scene and PNG preview paths to the Conversation panel, then click **Send to Agent** to deliver it.
-  The agent updates the artifact's Mermaid source, which remains authoritative.
-  Flowchart, sequence, class, ER, and state diagrams convert to editable shapes; other diagram types are images that reviewers can draw and annotate.
-  Lavish changes only the browser view, so saved, standalone, and exported artifacts still render plain Mermaid.
+  If a live reload changes the diagram source, an unmodified whiteboard silently re-converts to the new diagram. If the reviewer had edited the scene, reopening it lets them re-convert and discard the saved edits or keep editing the saved scene.
+  Use **Add changes** to turn the edit session into a structured change set in the Conversation panel: nodes and edges added, removed, renamed, or reconnected, zone and group changes, and moves only when a node changed zone or position relative to the rest, plus an optional note.
+  Remove it from the queue like any other note, or click **Send to Agent** to deliver it.
+  The agent receives the changes as instruction lines in the prompt text and as JSON on the prompt's `target.changes`, plus local `.excalidraw` scene and PNG preview paths.
+  The agent applies them to the artifact's SVG or Mermaid source, which remains authoritative.
+  The change set has a fixed shape (`version: 1`), shown here for one added node, one rename, and one new edge:
+
+  ```json
+  {
+    "version": 1,
+    "kind": "diagram-design",
+    "nodes": {
+      "added": [
+        {
+          "label": "Redis cache",
+          "kind": "store",
+          "zone": { "id": "content", "label": "CONTENT" },
+          "near": { "id": "mdx", "label": "MDX Bundle", "side": "below" }
+        }
+      ],
+      "removed": [],
+      "renamed": [{ "id": "cloudflare", "from": "Cloudflare", "to": "Cloudflare CDN" }],
+      "moved": [],
+      "restyled": []
+    },
+    "edges": {
+      "added": [
+        {
+          "from": { "id": "astro", "label": "Astro Origin" },
+          "to": { "id": null, "label": "Redis cache" },
+          "label": "",
+          "dashed": false
+        }
+      ],
+      "removed": [],
+      "reconnected": [],
+      "relabeled": []
+    },
+    "zones": { "added": [], "removed": [], "renamed": [] },
+    "groups": { "added": [], "removed": [] },
+    "notes": [],
+    "drawings": 0,
+    "other": 0,
+    "truncated": false
+  }
+  ```
+
+  Ids are the diagram's own (`data-lavish-node` values, or Mermaid node ids); `id: null` names a node added in the same change set.
+  `moved` entries carry `zoneFrom`/`zoneTo` and a `near` neighbor, `reconnected` edges carry `before`/`after` endpoints, and `notes` lists free text the reviewer wrote on the canvas.
+  Lists are capped, and `truncated: true` means some changes were left out.
+  Try it on [docs/diagram-editing-demo.html](docs/diagram-editing-demo.html): `lavish-axi docs/diagram-editing-demo.html`.
+  Flowchart, sequence, class, ER, and state Mermaid diagrams convert to editable shapes; other Mermaid types are images that reviewers can draw and annotate.
+  Lavish changes only the browser view, so saved, standalone, and exported artifacts still render the plain SVG or Mermaid.
+
 - **Whiteboard libraries** - Copy Excalidraw library files (`.excalidrawlib`, for example from [libraries.excalidraw.com](https://libraries.excalidraw.com)) into `~/.lavish-axi/excalidraw-libraries/`, or `LAVISH_AXI_STATE_DIR/excalidraw-libraries/` when set. Every whiteboard's library panel lists their items, and an item you drop on the canvas reaches the agent by name in the edit summary.
   Agents run `lavish-axi libraries` to find item refs and can show a flowchart node as one of those icons by adding a `%% lavish-icon <node-id> <library-id>/<item name>` comment to the Mermaid source. Mermaid ignores the comment, so saved, exported, and shared copies, and whiteboards missing that library, show the plain node.
   Lavish only reads that directory and never downloads libraries. Files over 10 MB, more than 25 MB or 5,000 items in total, and unreadable files are skipped; `lavish-axi libraries` lists each skip with its reason.
@@ -284,7 +335,7 @@ pnpm link
 | `lavish-axi stop`               | Shut down the background server.                                                                                                                                                                                                                                                                                                                          |
 | `lavish-axi playbook [id]`      | List focused artifact guidance or show one playbook; agents must open each matching playbook before writing HTML.                                                                                                                                                                                                                                         |
 | `lavish-axi libraries`          | List the Excalidraw libraries in the whiteboard library directory; `--search <text>` or `--library <id>` lists item refs for `%% lavish-icon` nodes.                                                                                                                                                                                                      |
-| `lavish-axi design`             | Show agent-facing design guidance, including optional CDN snippets and the whiteboard (Mermaid) opt-in snippet.                                                                                                                                                                                                                                           |
+| `lavish-axi design`             | Show agent-facing design guidance, including optional CDN snippets, the diagram edit contract, and the Mermaid fallback snippet.                                                                                                                                                                                                                          |
 | `lavish-axi setup hooks`        | Install or repair optional SessionStart hooks for Claude Code, Codex, OpenCode, and GitHub Copilot CLI; restart the agent session afterward.                                                                                                                                                                                                              |
 | `lavish-axi setup plugin`       | Register the installed package as an [Agent Plugin](https://agent-plugins.org) in VS Code, Cursor, and GitHub Copilot CLI; opt-in, idempotent, no marketplace involved. Reload each client afterward.                                                                                                                                                     |
 | `lavish-axi server`             | Run the local Lavish Editor server.                                                                                                                                                                                                                                                                                                                       |

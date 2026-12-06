@@ -5,7 +5,8 @@
 // where the artifact SDK embeds one frame in place of each rendered Mermaid
 // diagram; and overlay,
 // where the chrome hosts one frame full-viewport (reached from the inline
-// frame's fullscreen action). The `mode` field of the init message selects the
+// frame's fullscreen action, or from the "Edit diagram" button the SDK adds
+// above each diagram-design SVG). The `mode` field of the init message selects the
 // placement-specific UI; everything else is identical. Bundled by
 // `scripts/build.js` (esbuild) together with Excalidraw, the Mermaid
 // converter, its own exactly-pinned mermaid, and React into
@@ -17,6 +18,7 @@
 
 import { parseMermaidToExcalidraw } from "@excalidraw/mermaid-to-excalidraw";
 import {
+  CaptureUpdateAction,
   convertToExcalidrawElements,
   Excalidraw,
   exportToBlob,
@@ -46,15 +48,29 @@ import {
   summarizeSceneEdits,
   WHITEBOARD_TEXT_METRICS_VERSION,
 } from "./whiteboard-core.js";
+import {
+  buildDiagramChangeSet,
+  describeDiagramChangeSet,
+  diagramModelToSkeletons,
+  diagramNodeKinds,
+  freeSpotNear,
+  nodeSkeletonLike,
+} from "./diagram-change-set.js";
 import { findLibraryItem, parseLibraryIconDirectives, toExcalidrawLibraryItems } from "./whiteboard-libraries.js";
 
 const SAVE_DEBOUNCE_MS = 800;
 const MERMAID_FONT_SIZE = 16;
+// diagram-design boxes are sized for 12px type; the whiteboard edits at 16px.
+const DIAGRAM_SCALE = 1.5;
 
 const state = {
   mode: "overlay",
   diagramIndex: 0,
   diagramId: "",
+  // "mermaid" converts `currentSource`; "diagram-design" converts `model`,
+  // which the server read from the artifact's <svg data-lavish-diagram>.
+  diagramKind: "mermaid",
+  model: null,
   // Hash of the Mermaid source this scene was converted from. Stays at the old
   // value when the user keeps editing a saved scene after the diagram changed
   // underneath, so feedback honestly reports which source the edits refer to.
@@ -118,19 +134,35 @@ function buildShell(theme, mode) {
   document.body.dataset.lavishWhiteboardMode = mode;
   const shell = el("div", { id: "wbShell" });
   const header = el("header", { id: "wbHeader" });
-  const title = el("div", { id: "wbTitle", textContent: "Whiteboard" });
+  const title = el("div", { id: "wbTitle", textContent: "Edit diagram" });
+  // "Add component" offers the node kinds this diagram already uses, so a new
+  // box looks like its siblings and carries the same kind into the change set.
+  const palette = el("select", { id: "wbAddComponent", title: "Add a component like the ones in this diagram" });
+  palette.hidden = true;
+  const discardButton = el("button", {
+    id: "wbDiscard",
+    type: "button",
+    className: "wb-secondary",
+    textContent: "Discard edits",
+    title: "Reset the diagram to its source (undo brings the edits back)",
+  });
   const note = el("input", {
     id: "wbNote",
-    placeholder: "Optional note for the agent about these edits...",
+    placeholder: "Optional note for the agent about these changes...",
     autocomplete: "off",
   });
-  const queueButton = el("button", { id: "wbQueue", type: "button", textContent: "Queue feedback" });
+  const queueButton = el("button", {
+    id: "wbQueue",
+    type: "button",
+    textContent: "Add changes",
+    title: "Add these diagram changes to the feedback queue",
+  });
   // In overlay mode the chrome renders the close control on top of this
   // header's right edge (it must work even when this frame fails to boot), so
   // the header reserves that space via CSS instead of adding its own close.
   // Inline frames offer a fullscreen action instead, which asks the chrome to
   // reopen this diagram in the overlay.
-  header.append(title, note, queueButton);
+  header.append(title, palette, discardButton, note, queueButton);
   if (mode === "inline") {
     const fullscreenButton = el("button", {
       id: "wbFullscreen",
@@ -174,6 +206,12 @@ function buildShell(theme, mode) {
   document.body.append(shell);
 
   queueButton.onclick = () => queueFeedback().catch((error) => showStatus(`Queue failed: ${describeError(error)}`));
+  discardButton.onclick = discardEdits;
+  palette.onchange = () => {
+    const kind = palette.value;
+    palette.value = "";
+    if (kind) addComponent(kind);
+  };
   note.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {
       event.preventDefault();
@@ -392,6 +430,7 @@ function EditorApp({ elements, appState, files, theme, startLocked }) {
 }
 
 function mountEditor({ elements, appState, files, theme }) {
+  refreshPalette();
   const editorHost = document.getElementById("wbEditor");
   const root = createRoot(editorHost);
   root.render(
@@ -443,6 +482,15 @@ async function loadSceneFonts(elements, files) {
     textElements.map((element) => document.fonts.load(fontString(element), String(element.text || ""))),
   );
   await document.fonts.ready;
+}
+
+async function convertDiagramModel(model) {
+  const skeletons = diagramModelToSkeletons(model, { fontFamily: FONT_FAMILY.Nunito, scale: DIAGRAM_SCALE });
+  const elements = await convertExcalidrawSkeletonsAfterFontsLoad(skeletons, {
+    convert: (input) => convertToExcalidrawElements(input, { regenerateIds: false }),
+    loadFonts: (fallbackElements) => loadSceneFonts(fallbackElements, {}),
+  });
+  return { elements, files: {}, imageFallback: false, missingIcons: [] };
 }
 
 async function convertSource(source) {
@@ -518,7 +566,8 @@ function normalizeSavedSceneForComparison(saved) {
 }
 
 async function startFromConversion(init) {
-  const converted = await convertSource(init.source);
+  const converted =
+    state.diagramKind === "diagram-design" ? await convertDiagramModel(state.model) : await convertSource(init.source);
   const restored = restoreSceneData(converted.elements, defaultAppState(), converted.files);
   const elements = restored.elements;
   const files = restored.files || converted.files;
@@ -535,6 +584,12 @@ async function startFromConversion(init) {
     );
   }
   mountEditor({ elements, appState: defaultAppState(), files, theme: init.theme });
+  const skippedEdges = Number(state.model?.skipped?.edges) || 0;
+  if (state.diagramKind === "diagram-design" && skippedEdges > 0) {
+    showStatus(
+      `${skippedEdges} edge${skippedEdges === 1 ? "" : "s"} not shown: data-lavish-edge names a node id the diagram does not mark.`,
+    );
+  }
   if (converted.missingIcons.length > 0) {
     const refs = [...new Set(converted.missingIcons.map((icon) => icon.ref))].join(", ");
     const count = converted.missingIcons.length;
@@ -607,15 +662,73 @@ function offerStaleChoice() {
   });
 }
 
+function refreshPalette() {
+  const palette = /** @type {HTMLSelectElement | null} */ (document.getElementById("wbAddComponent"));
+  if (!palette) return;
+  const kinds = state.imageFallback ? [] : diagramNodeKinds(state.baselineElements);
+  palette.replaceChildren(
+    el("option", { value: "", textContent: "Add component..." }),
+    ...kinds.map(({ kind }) => el("option", { value: kind, textContent: kind })),
+  );
+  palette.hidden = kinds.length === 0;
+}
+
+function addComponent(kind) {
+  const api = state.api;
+  const entry = diagramNodeKinds(state.baselineElements).find((item) => item.kind === kind);
+  if (!api || !entry) return;
+  const sample = state.baselineElements.find((element) => element.id === entry.sampleId);
+  const sampleLabel = state.baselineElements.find(
+    (element) => element.type === "text" && element.containerId === entry.sampleId && !element.isDeleted,
+  );
+  const appState = api.getAppState();
+  const zoom = Number(appState.zoom?.value) || 1;
+  const skeleton = nodeSkeletonLike(sample, sampleLabel, {
+    x: -appState.scrollX + appState.width / 2 / zoom,
+    y: -appState.scrollY + appState.height / 2 / zoom,
+    label: state.diagramKind === "diagram-design" ? `New ${kind}` : "New node",
+  });
+  const spot = freeSpotNear(
+    api.getSceneElements(),
+    { x: skeleton.x + skeleton.width / 2, y: skeleton.y + skeleton.height / 2 },
+    skeleton,
+  );
+  const created = convertToExcalidrawElements([
+    { ...skeleton, x: spot.x - skeleton.width / 2, y: spot.y - skeleton.height / 2 },
+  ]);
+  const shape = created.find((element) => element.type !== "text");
+  state.setLocked?.(false);
+  api.updateScene({
+    elements: [...api.getSceneElementsIncludingDeleted(), ...created],
+    appState: { selectedElementIds: shape ? { [shape.id]: true } : {} },
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  });
+  showStatus("Component added. Double-click it to rename; draw an arrow (A) from or to its edge to connect it.");
+}
+
+// Cancel every edit in one step: the scene returns to the converted source.
+// It is a normal history entry, so undo restores the discarded edits.
+function discardEdits() {
+  if (!state.api) return;
+  const restored = restoreSceneData(JSON.parse(JSON.stringify(state.baselineElements)), defaultAppState(), state.files);
+  state.api.updateScene({ elements: restored.elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+  showStatus("Edits discarded. Undo (Ctrl+Z) brings them back.");
+}
+
 async function queueFeedback() {
   if (!state.api || state.queueBusy) return;
   state.queueBusy = true;
   const queueButton = /** @type {HTMLButtonElement} */ (document.getElementById("wbQueue"));
   queueButton.disabled = true;
-  queueButton.textContent = "Queueing...";
+  queueButton.textContent = "Adding...";
   try {
     const scene = currentScene();
     const summary = summarizeSceneEdits(state.baselineElements, scene.elements);
+    // Image-fallback scenes have no graph to diff; their summary stays the
+    // shape-level list. Every converted graph becomes a structured change set.
+    const changes = state.imageFallback
+      ? null
+      : buildDiagramChangeSet(state.baselineElements, scene.elements, { kind: state.diagramKind });
     const appState = state.api.getAppState();
     const blob = await exportToBlob({
       elements: state.api.getSceneElements(),
@@ -633,8 +746,10 @@ async function queueFeedback() {
       diagramId: state.diagramId,
       ...createWhiteboardPersistencePayload(state, scene),
       imageFallback: state.imageFallback,
+      diagramKind: state.diagramKind,
+      changes,
       note: String(/** @type {HTMLInputElement} */ (document.getElementById("wbNote")).value || "").trim(),
-      summaryLines: summary.lines,
+      summaryLines: changes ? describeDiagramChangeSet(changes) : summary.lines,
       stats: summary.stats,
       pngDataUrl,
     });
@@ -658,7 +773,7 @@ function resetQueueButton() {
   const queueButton = /** @type {HTMLButtonElement | null} */ (document.getElementById("wbQueue"));
   if (queueButton) {
     queueButton.disabled = false;
-    queueButton.textContent = "Queue feedback";
+    queueButton.textContent = "Add changes";
   }
 }
 
@@ -669,8 +784,12 @@ async function handleInit(init) {
   state.currentSource = String(init.source || "");
   state.currentSourceHash = String(init.sourceHash || "");
   state.libraries = Array.isArray(init.libraries) ? init.libraries : [];
+  state.diagramKind = init.kind === "diagram-design" ? "diagram-design" : "mermaid";
+  state.model = init.model && typeof init.model === "object" ? init.model : null;
   const theme = init.theme === "dark" ? "dark" : "light";
-  document.getElementById("wbTitle").textContent = `Whiteboard · diagram ${state.diagramIndex + 1}`;
+  const diagramTitle = String(state.model?.title || "").slice(0, 80);
+  document.getElementById("wbTitle").textContent =
+    `Edit diagram · ${diagramTitle || `diagram ${state.diagramIndex + 1}`}`;
 
   const saved = init.saved && typeof init.saved === "object" && init.saved.scene ? init.saved : null;
   try {
@@ -731,7 +850,7 @@ function main() {
       if (msg.ok) {
         const note = /** @type {HTMLInputElement | null} */ (document.getElementById("wbNote"));
         if (note) note.value = "";
-        showStatus("Queued. Review it in the conversation panel, then Send to Agent.");
+        showStatus("Changes added to the queue. Review them in the conversation panel, then Send to Agent.");
       } else {
         showStatus(`Queue failed: ${String(msg.error || "unknown error")}`, { transient: false });
       }

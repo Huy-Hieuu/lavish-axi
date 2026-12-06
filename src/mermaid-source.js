@@ -1,18 +1,22 @@
 import crypto from "node:crypto";
 
-import { parse } from "parse5";
+import { parse, serializeOuter } from "parse5";
 
+import { extractDiagramDesignModel, isDiagramSvg } from "./diagram-design-model.js";
 import { libraryIconSignature } from "./whiteboard-libraries.js";
 
-// Server-side extraction of Mermaid diagram sources from raw artifact HTML.
+// Server-side extraction of editable diagram sources from raw artifact HTML.
 //
-// The design snippet (`lavish-axi design`) renders diagrams from elements with
-// class="mermaid" via `mermaid.run(...)`, replacing each element's text content
-// with a rendered SVG in the live DOM. The artifact file on disk still holds
-// the original sources, so the server - which already reads the file for every
-// artifact route - is the authoritative place to recover them. Diagrams are
-// identified by their position among `.mermaid` elements in document order,
-// matching `document.querySelectorAll(".mermaid")` in the browser.
+// Two kinds of diagram become whiteboards. Mermaid: the design snippet
+// (`lavish-axi design`) renders elements with class="mermaid" via
+// `mermaid.run(...)`, replacing each element's text content with a rendered
+// SVG in the live DOM. diagram-design: an inline `<svg data-lavish-diagram>`
+// that marks its nodes, edges, and zones (see diagram-design-model.js). The
+// artifact file on disk still holds the original sources, so the server - which
+// already reads the file for every artifact route - is the authoritative place
+// to recover them. Diagrams are identified by their position among both kinds
+// in document order, matching
+// `document.querySelectorAll(".mermaid, svg[data-lavish-diagram]")` in the browser.
 
 // Decode the entity forms that matter for Mermaid syntax (`--&gt;`, `&quot;...`).
 // Numeric references are included so authored `&#39;` quotes survive.
@@ -52,10 +56,12 @@ function textContent(node) {
   return Array.isArray(node.childNodes) ? node.childNodes.map(textContent).join("") : "";
 }
 
-// Extract Mermaid sources from raw artifact HTML in document order. Returns
-// `[{ index, source }]` where `index` matches the element's position among
-// `.mermaid` elements (the browser-side `diagramIndex`).
-export function extractMermaidSources(html) {
+// Extract diagram sources from raw artifact HTML in document order. Returns
+// `[{ index, kind, source }]` where `index` matches the element's position
+// among diagram elements (the browser-side `diagramIndex`). A diagram-design
+// entry's `source` is the <svg> markup (its staleness identity) and it also
+// carries the `model` the whiteboard converts.
+export function extractDiagramSources(html) {
   const sources = [];
 
   function visit(node) {
@@ -64,7 +70,15 @@ export function extractMermaidSources(html) {
       if (child.tagName && elementHasMermaidClass(child)) {
         sources.push({
           index: sources.length,
+          kind: "mermaid",
           source: normalizeMermaidSource(textContent(child)),
+        });
+      } else if (isDiagramSvg(child)) {
+        sources.push({
+          index: sources.length,
+          kind: "diagram-design",
+          source: normalizeMermaidSource(serializeOuter(child)),
+          model: extractDiagramDesignModel(child),
         });
       }
       visit(child);

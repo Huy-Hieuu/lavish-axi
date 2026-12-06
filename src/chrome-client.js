@@ -3758,7 +3758,7 @@ function resetFrame() {
 // one sidecar.
 // ---------------------------------------------------------------------------
 
-/** @type {Map<number, { diagramId: string, source: string, sourceHash: string }>} */
+/** @type {Map<number, { diagramId: string, source: string, sourceHash: string, kind: string }>} */
 const whiteboards = new Map();
 /** @type {number | null} */
 let overlayIndex = null;
@@ -3793,9 +3793,9 @@ function postToWhiteboard(index, placement, message) {
   else postToInlineWhiteboard(index, message);
 }
 
-async function fetchMermaidSourcesData() {
-  const response = await fetch("/api/" + key + "/mermaid-sources");
-  if (!response.ok) throw new Error("could not read the artifact's Mermaid sources");
+async function fetchDiagramSourcesData() {
+  const response = await fetch("/api/" + key + "/diagram-sources");
+  if (!response.ok) throw new Error("could not read the artifact's diagram sources");
   const data = await response.json();
   return {
     sources: Array.isArray(data.sources) ? data.sources : [],
@@ -3803,8 +3803,8 @@ async function fetchMermaidSourcesData() {
   };
 }
 
-async function fetchMermaidSources() {
-  return (await fetchMermaidSourcesData()).sources;
+async function fetchDiagramSources() {
+  return (await fetchDiagramSourcesData()).sources;
 }
 
 // Fetched per init so a frame converts with the libraries its source hash was
@@ -3839,7 +3839,7 @@ function showWhiteboardError(text) {
 function whiteboardRecord(index) {
   let record = whiteboards.get(index);
   if (!record) {
-    record = { diagramId: "", source: "", sourceHash: "" };
+    record = { diagramId: "", source: "", sourceHash: "", kind: "mermaid" };
     whiteboards.set(index, record);
   }
   return record;
@@ -3848,9 +3848,9 @@ function whiteboardRecord(index) {
 async function handleWhiteboardReady(index, mode, isCurrent) {
   try {
     const librariesRequest = fetchWhiteboardLibraries();
-    const { sources, librariesVersion } = await fetchMermaidSourcesData();
+    const { sources, librariesVersion } = await fetchDiagramSourcesData();
     const source = sources.find((item) => item.index === index);
-    if (!source) throw new Error("this diagram's Mermaid source was not found in the artifact file");
+    if (!source) throw new Error("this diagram's source was not found in the artifact file");
     const savedResponse = await fetch("/api/" + key + "/whiteboard/" + index);
     const saved = savedResponse.ok ? (await savedResponse.json()).whiteboard : null;
     const librariesData = await librariesRequest;
@@ -3861,6 +3861,7 @@ async function handleWhiteboardReady(index, mode, isCurrent) {
     const record = whiteboardRecord(index);
     record.source = String(source.source || "");
     record.sourceHash = String(source.hash || "");
+    record.kind = source.kind === "diagram-design" ? "diagram-design" : "mermaid";
     if (!isCurrent()) return false;
     postToWhiteboard(index, mode, {
       type: "lavish-whiteboard:init",
@@ -3869,6 +3870,8 @@ async function handleWhiteboardReady(index, mode, isCurrent) {
       diagramId: record.diagramId,
       source: record.source,
       sourceHash: record.sourceHash,
+      kind: record.kind,
+      model: record.kind === "diagram-design" ? source.model || null : null,
       saved,
       libraries: librariesData ? librariesData.libraries : [],
       librariesUnavailable: !librariesMatch,
@@ -4004,6 +4007,15 @@ async function flushInlineWhiteboards() {
   return true;
 }
 
+// The artifact SDK's "Edit diagram" button. A diagram-design SVG has no inline
+// whiteboard, so it opens straight in the overlay; a Mermaid diagram whose
+// inline whiteboard is live flushes that frame first, like its fullscreen action.
+function openDiagramEditor(index) {
+  if (index === null || ended) return;
+  if (inlineWhiteboardChannels.has(index)) openWhiteboardOverlay(index);
+  else if (overlayIndex === null && overlayOpeningIndex === null) showWhiteboardOverlay(index);
+}
+
 function openWhiteboardOverlay(index) {
   if (ended || overlayIndex !== null || overlayOpeningIndex !== null) return;
   overlayOpeningIndex = index;
@@ -4102,14 +4114,22 @@ async function queueWhiteboardFeedback(index, message, mode) {
     if (!response.ok) throw new Error("failed to write whiteboard feedback files");
     const files = await response.json();
     const note = String(message.note || "").slice(0, 4000);
+    const diagramKind = whiteboardRecord(index).kind || "mermaid";
+    const changes = message.changes && typeof message.changes === "object" ? message.changes : null;
     const summary = whiteboardSummaryText(message.summaryLines);
     const promptText =
       (note ? note + "\n\n" : "") +
-      "Whiteboard edits to diagram " +
+      (changes ? "Diagram changes to diagram " : "Whiteboard edits to diagram ") +
       (index + 1) +
       (diagramId ? " (" + diagramId + ")" : "") +
+      (changes ? " [" + diagramKind + "]" : "") +
       ":\n" +
-      (summary || "(no summary)") +
+      (changes
+        ? summary
+            .split("\n")
+            .map((line) => "- " + line)
+            .join("\n") + "\n\nThe same changes as JSON are on this prompt's target.changes."
+        : summary || "(no summary)") +
       "\n\nEdited scene JSON: " +
       String(files.scene_path || "") +
       (files.preview_path ? "\nPNG preview: " + String(files.preview_path) : "");
@@ -4120,7 +4140,7 @@ async function queueWhiteboardFeedback(index, message, mode) {
           prompt: promptText,
           selector: "",
           tag: "whiteboard",
-          text: "Whiteboard: diagram " + (index + 1),
+          text: (changes ? "Diagram changes: diagram " : "Whiteboard: diagram ") + (index + 1),
           target: {
             type: "excalidraw-scene",
             diagramIndex: index,
@@ -4129,7 +4149,9 @@ async function queueWhiteboardFeedback(index, message, mode) {
             scenePath: String(files.scene_path || ""),
             previewPath: String(files.preview_path || ""),
             imageFallback: Boolean(message.imageFallback),
+            diagramKind,
             stats: message.stats && typeof message.stats === "object" ? message.stats : {},
+            changes,
           },
           // Re-queueing the same diagram's whiteboard before sending replaces the
           // earlier unsent prompt instead of stacking duplicates.
@@ -4164,7 +4186,7 @@ async function refreshWhiteboardSource() {
   if (overlayIndex === null) return;
   const index = overlayIndex;
   try {
-    const sources = await fetchMermaidSources();
+    const sources = await fetchDiagramSources();
     const source = sources.find((item) => item.index === index);
     const nextHash = source ? String(source.hash || "") : "";
     const record = whiteboardRecord(index);
@@ -4542,6 +4564,7 @@ window.addEventListener("message", (event) => {
   if (msg.type === "lavish:revisions") applyRevisionMessage(msg);
   if (msg.type === "lavish:toggleAnnotationMode") toggleAnnotationMode();
   if (msg.type === "lavish:editQueuedAnchor") editQueuedAnchor(String(msg.selector || ""));
+  if (msg.type === "lavish:editDiagram") openDiagramEditor(validWhiteboardIndex(msg.diagramIndex));
 });
 
 // The sandboxed artifact iframe can't reach the loopback server (opaque origin),
