@@ -141,6 +141,33 @@ export const LAYOUT_SAFETY_CSS_SNIPPET = `<style>
 // The agent already knows what it changed answering the last round of feedback,
 // so it says so rather than making Lavish diff two renders. Both attributes are
 // ordinary artifact content: they survive export and opening the file directly.
+// The Lavish edit contract on a diagram-design SVG. Shapes follow diagram-design's
+// architecture template (MIT, https://github.com/cathrynlavery/diagram-design):
+// a paper mask under a tinted stroked box, a bold name, and a mono sublabel.
+export const DIAGRAM_EDIT_CONTRACT_SNIPPET = `<svg data-lavish-diagram="architecture" viewBox="0 0 640 220" width="100%" role="img" aria-label="Request path">
+  <title>Request path</title>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="currentColor"/></marker></defs>
+  <g data-lavish-zone="edge">
+    <rect x="16" y="16" width="250" height="188" rx="8" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="4 4"/>
+    <text x="28" y="36" font-family="'Geist Mono', ui-monospace, monospace" font-size="9" letter-spacing="1">EDGE</text>
+  </g>
+  <g data-lavish-node="cdn" data-lavish-kind="edge">
+    <rect x="56" y="80" width="150" height="64" rx="6" fill="#fffbf3"/>
+    <rect x="56" y="80" width="150" height="64" rx="6" fill="rgba(79,93,117,.10)" stroke="#4f5d75"/>
+    <text x="131" y="108" text-anchor="middle" font-size="13" font-weight="600">CDN</text>
+    <text x="131" y="126" text-anchor="middle" font-family="'Geist Mono', ui-monospace, monospace" font-size="9">cache + WAF</text>
+  </g>
+  <g data-lavish-node="api" data-lavish-kind="backend">
+    <rect x="420" y="80" width="150" height="64" rx="6" fill="#fffbf3"/>
+    <rect x="420" y="80" width="150" height="64" rx="6" fill="rgba(15,17,21,.06)" stroke="#0f1115"/>
+    <text x="495" y="116" text-anchor="middle" font-size="13" font-weight="600">Orders API</text>
+  </g>
+  <g data-lavish-edge="cdn->api">
+    <line x1="206" y1="112" x2="418" y2="112" stroke="currentColor" marker-end="url(#arrow)"/>
+    <text x="312" y="104" text-anchor="middle" font-size="10">HTTPS</text>
+  </g>
+</svg>`;
+
 export const REVISION_REGISTRY_SNIPPET = `<script type="application/json" data-lavish-revisions>
 [{ "id": "r1", "label": "Round 1", "timestamp": "2026-01-01T10:00:00Z", "summary": "Tightened the pricing copy" }]
 </script>
@@ -156,7 +183,7 @@ export const DESIGN_PRIORITY_RULE =
 export const DESIGN_SYSTEM_HINT =
   "Lavish does not auto-inject any design system - artifacts stay portable so they render identically when opened directly without lavish-axi running. Before writing any HTML: " +
   DESIGN_PRIORITY_RULE +
-  " Run `lavish-axi design` for a content-to-playbook router, a copy-pasteable CDN snippet, the whiteboard (Mermaid) opt-in snippet, and the DaisyUI component reference. When you deliver the artifact, state which of the three design sources you used and why.";
+  " Run `lavish-axi design` for a content-to-playbook router, a copy-pasteable CDN snippet, the diagram edit contract, the Mermaid fallback snippet, and the DaisyUI component reference. When you deliver the artifact, state which of the three design sources you used and why.";
 
 export const DAISYUI_THEMES = [
   "light",
@@ -219,9 +246,28 @@ export function createDesignOutput() {
       other_design_systems:
         "If the user asks for a different design system (Bootstrap, custom CSS, plain HTML, etc.), use that instead - Lavish does not require DaisyUI.",
     },
+    diagram_editing: {
+      use_when:
+        "Default for every diagram: author it with diagram-design (https://github.com/cathrynlavery/diagram-design) as inline SVG and mark it with this edit contract. Lavish adds an Edit diagram button above it; the reviewer edits it as an Excalidraw whiteboard, and Add changes queues a structured change set for you to apply back to the SVG.",
+      contract: {
+        svg: '`data-lavish-diagram="<diagram type>"` on the <svg> makes it editable.',
+        node: '`data-lavish-node="<id>"` on each node group; optional `data-lavish-kind="<kind>"` names its component kind for the Add component palette, and `data-lavish-label` overrides the label Lavish reads from its bold text.',
+        edge: '`data-lavish-edge="<from-id>-><to-id>"` on each connector group; its label comes from `data-lavish-label` or the text inside it, and a stroke-dasharray marks it dashed.',
+        zone: '`data-lavish-zone="<id>"` on each region group; its label comes from `data-lavish-label` or its first text.',
+      },
+      example: DIAGRAM_EDIT_CONTRACT_SNIPPET,
+      rules: [
+        "Write the attributes into the file, never from script: Lavish reads the diagram from the artifact on disk, and the attributes leave the rendered SVG unchanged.",
+        "Keep ids stable across revisions: change sets name nodes and edges by them, and `id: null` marks a node the reviewer added.",
+        "Every edge endpoint must be a marked node id; Lavish skips edges that name an unknown node.",
+        "Drop diagram-design's Google Fonts <link> and keep its font-family fallbacks so the artifact renders offline.",
+      ],
+      fallback:
+        "Use Mermaid (`whiteboard_tooling`) only when the user asks for Mermaid, the graph is too large to place by hand, or diagram-design has no matching diagram type.",
+    },
     whiteboard_tooling: {
       use_when:
-        "Opt-in only: author a diagram as Mermaid in a `.mermaid` container solely when the user asks for an editable whiteboard - Lavish turns it into an Excalidraw whiteboard whose edits come back as feedback. Every other figure is hand-authored inline SVG per the diagram playbook.",
+        "Fallback: author a diagram as Mermaid in a `.mermaid` container only when the user asks for Mermaid, the graph is too large to place by hand, or diagram-design has no matching diagram type - Lavish turns it into an Excalidraw whiteboard whose edits come back as a change set. Every other figure is diagram-design inline SVG per the diagram playbook and `diagram_editing`.",
       mermaid_cdn_snippet: MERMAID_CDN_SNIPPET,
       cdn_urls: { mermaid: MERMAID_CDN_URL },
       versions: { mermaid: MERMAID_VERSION },

@@ -40,16 +40,21 @@ body[data-lavish-whiteboard-theme="dark"] {
   padding: 8px 52px 8px 12px;
   border-bottom: 1px solid rgba(128, 128, 128, 0.35);
   flex: none;
+  /* Narrow inline frames wrap the actions instead of crushing the note field. */
+  flex-wrap: wrap;
 }
 
 #wbTitle {
   font-weight: 700;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 40%;
 }
 
 #wbNote {
   flex: 1;
-  min-width: 0;
+  min-width: 160px;
   padding: 7px 10px;
   border-radius: 8px;
   border: 1px solid rgba(128, 128, 128, 0.45);
@@ -80,6 +85,37 @@ body[data-lavish-whiteboard-theme="dark"] {
   cursor: default;
 }
 
+#wbHeader button.wb-secondary {
+  background: transparent;
+  color: inherit;
+  border: 1px solid rgba(128, 128, 128, 0.45);
+}
+
+#wbHeader button.wb-secondary:hover {
+  background: rgba(128, 128, 128, 0.14);
+}
+
+#wbAddComponent {
+  flex: none;
+  max-width: 180px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(128, 128, 128, 0.45);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#wbAddComponent[hidden] {
+  display: none;
+}
+
+body[data-lavish-whiteboard-theme="dark"] #wbAddComponent option {
+  background: #0f1115;
+}
+
 .wb-banner {
   flex: none;
   padding: 8px 12px;
@@ -104,12 +140,29 @@ body[data-lavish-whiteboard-theme="dark"] {
   cursor: pointer;
 }
 
+/* A floating toast, not a row: a row would shift the canvas under the
+   pointer every time a transient status appears or clears. */
 .wb-status {
-  flex: none;
+  position: absolute;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  z-index: 25;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
   padding: 8px 12px;
+  border-radius: 8px;
   font-size: 13px;
-  background: rgba(52, 211, 153, 0.14);
-  border-bottom: 1px solid rgba(52, 211, 153, 0.4);
+  background: #ecfdf5;
+  color: #064e3b;
+  border: 1px solid rgba(52, 211, 153, 0.6);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+
+body[data-lavish-whiteboard-theme="dark"] .wb-status {
+  background: #0b3b2e;
+  color: #d1fae5;
 }
 
 #wbEditor {

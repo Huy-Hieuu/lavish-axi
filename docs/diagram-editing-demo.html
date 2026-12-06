@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Diagram editing demo · Lavish</title>
+    <!--
+      Demo board for Lavish diagram editing. The diagram follows the architecture
+      template of diagram-design (MIT, Copyright (c) 2025 Cathryn Lavery,
+      https://github.com/cathrynlavery/diagram-design), without its Google Fonts
+      link so the file renders offline, and marked with the Lavish edit contract.
+      Open it with `lavish-axi docs/diagram-editing-demo.html`.
+    -->
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      :root {
+        --paper: #f5f5f5;
+        --paper-2: #ececec;
+        --ink: #2d3142;
+        --muted: #4f5d75;
+        --rule: rgba(45, 49, 66, 0.12);
+        --accent: #bf4520;
+        --font-sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+        --font-serif: "Instrument Serif", Georgia, serif;
+        --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      body {
+        margin: 0;
+        padding: 3rem 2rem;
+        font-family: var(--font-sans);
+        background: var(--paper);
+        color: var(--ink);
+      }
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+      .eyebrow {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin: 0 0 0.75rem;
+      }
+      h1 {
+        font-family: var(--font-serif);
+        font-weight: 400;
+        font-size: clamp(1.75rem, 3vw + 1rem, 2.5rem);
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+        margin: 0 0 0.5rem;
+      }
+      .subtitle {
+        color: var(--muted);
+        line-height: 1.55;
+        max-width: 64ch;
+        margin: 0 0 2rem;
+      }
+      .diagram {
+        background: var(--paper-2);
+        border: 1px solid var(--rule);
+        border-radius: 8px;
+        padding: 1.25rem;
+        overflow-x: auto;
+      }
+      .diagram svg {
+        display: block;
+        width: 100%;
+        min-width: 760px;
+      }
+      ol.steps {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+        padding: 0;
+        margin: 1.5rem 0 0;
+        list-style: none;
+        counter-reset: step;
+      }
+      @media (max-width: 820px) {
+        ol.steps {
+          grid-template-columns: 1fr;
+        }
+      }
+      ol.steps li {
+        counter-increment: step;
+        background: #fff;
+        border: 1px solid var(--rule);
+        border-radius: 6px;
+        padding: 1rem 1.25rem;
+        color: var(--muted);
+        font-size: 0.875rem;
+        line-height: 1.55;
+      }
+      ol.steps li::before {
+        content: counter(step, decimal-leading-zero);
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        letter-spacing: 0.14em;
+        color: var(--accent);
+        margin-bottom: 0.4rem;
+      }
+      ol.steps strong {
+        color: var(--ink);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">Lavish · diagram editing demo</p>
+      <h1>Content site in production</h1>
+      <p class="subtitle">
+        A diagram-design architecture diagram marked with the Lavish edit contract. Edit it in the Lavish browser and
+        send the agent a structured change set instead of a paragraph of prose.
+      </p>
+
+      <div class="diagram">
+        <svg
+          data-lavish-diagram="architecture"
+          viewBox="0 0 820 420"
+          xmlns="http://www.w3.org/2000/svg"
+          role="img"
+          aria-labelledby="demo-title"
+        >
+          <title id="demo-title">Content site in production</title>
+          <defs>
+            <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#4f5d75" />
+            </marker>
+            <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#bf4520" />
+            </marker>
+          </defs>
+
+          <g data-lavish-zone="edge">
+            <rect
+              x="196"
+              y="120"
+              width="196"
+              height="200"
+              rx="8"
+              fill="rgba(45,49,66,0.02)"
+              stroke="rgba(45,49,66,0.18)"
+              stroke-dasharray="4 4"
+            />
+            <text
+              x="212"
+              y="140"
+              fill="rgba(45,49,66,0.5)"
+              font-size="8"
+              font-family="'Geist Mono', ui-monospace, monospace"
+              letter-spacing="1.2"
+            >
+              EDGE
+            </text>
+          </g>
+          <g data-lavish-zone="content">
+            <rect
+              x="600"
+              y="40"
+              width="196"
+              height="340"
+              rx="8"
+              fill="rgba(45,49,66,0.02)"
+              stroke="rgba(45,49,66,0.18)"
+              stroke-dasharray="4 4"
+            />
+            <text
+              x="616"
+              y="60"
+              fill="rgba(45,49,66,0.5)"
+              font-size="8"
+              font-family="'Geist Mono', ui-monospace, monospace"
+              letter-spacing="1.2"
+            >
+              CONTENT
+            </text>
+          </g>
+
+          <g data-lavish-edge="reader->cloudflare">
+            <line x1="164" y1="220" x2="220" y2="220" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)" />
+            <text
+              x="192"
+              y="212"
+              fill="#4f5d75"
+              font-size="8"
+              font-family="'Geist Mono', ui-monospace, monospace"
+              text-anchor="middle"
+            >
+              HTTPS
+            </text>
+          </g>
+          <g data-lavish-edge="cloudflare->astro">
+            <line
+              x1="368"
+              y1="220"
+              x2="420"
+              y2="220"
+              stroke="#bf4520"
+              stroke-width="1.4"
+              marker-end="url(#arrow-accent)"
+            />
+            <text
+              x="394"
+              y="212"
+              fill="#bf4520"
+              font-size="8"
+              font-family="'Geist Mono', ui-monospace, monospace"
+              text-anchor="middle"
+            >
+              SSR
+            </text>
+          </g>
+          <g data-lavish-edge="astro->mdx">
+            <path
+              d="M 572,206 H 640 Q 648,206 648,198 V 152"
+              fill="none"
+              stroke="#4f5d75"
+              stroke-width="1.2"
+              marker-end="url(#arrow)"
+            />
+            <text
+              x="608"
+              y="198"
+              fill="#4f5d75"
+              font-size="8"
+              font-family="'Geist Mono', ui-monospace, monospace"
+              text-anchor="middle"
+            >
+              READ MDX
+            </text>
+          </g>
+          <g data-lavish-edge="astro->cms">
+            <path
+              d="M 572,234 H 640 Q 648,234 648,242 V 288"
+              fill="none"
+              stroke="#4f5d75"
+              stroke-width="1.2"
+              marker-end="url(#arrow)"
+            />
+            <text
+              x="608"
+              y="250"
+              fill="#4f5d75"
+              font-size="8"
+              font-family="'Geist Mono', ui-monospace, monospace"
+              text-anchor="middle"
+            >
+              QUERY
+            </text>
+          </g>
+
+          <g data-lavish-node="reader" data-lavish-kind="external">
+            <rect x="36" y="188" width="128" height="64" rx="6" fill="#f5f5f5" />
+            <rect x="36" y="188" width="128" height="64" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" />
+            <text x="100" y="216" fill="#2d3142" font-size="12" font-weight="600" text-anchor="middle">Reader</text>
+            <text
+              x="100"
+              y="232"
+              fill="#4f5d75"
+              font-size="9"
+              font-family="'Geist Mono', ui-monospace, monospace"
+              text-anchor="middle"
+            >
+              Browser
+            </text>
+          </g>
+          <g data-lavish-node="cloudflare" data-lavish-kind="cloud">
+            <rect x="220" y="188" width="148" height="64" rx="6" fill="#f5f5f5" />
+            <rect
+              x="220"
+              y="188"
+              width="148"
+              height="64"
+              rx="6"
+              fill="rgba(45,49,66,0.03)"
+              stroke="rgba(45,49,66,0.30)"
+            />
+            <text x="294" y="216" fill="#2d3142" font-size="12" font-weight="600" text-anchor="middle">Cloudflare</text>
+            <text
+              x="294"
+              y="232"
+              fill="#4f5d75"
+              font-size="9"
+              font-family="'Geist Mono', ui-monospace, monospace"
+              text-anchor="middle"
+            >
+              Pages · cache
+            </text>
+          </g>
+          <g data-lavish-node="astro" data-lavish-kind="origin">
+            <rect x="420" y="188" width="152" height="64" rx="6" fill="#f5f5f5" />
+            <rect x="420" y="188" width="152" height="64" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" />
+            <text x="496" y="216" fill="#2d3142" font-size="12" font-weight="600" text-anchor="middle">
+              Astro Origin
+            </text>
+            <text
+              x="496"
+              y="232"
+              fill="#4f5d75"
+              font-size="9"
+              font-family="'Geist Mono', ui-monospace, monospace"
+              text-anchor="middle"
+            >
+              SSR + MDX
+            </text>
+          </g>
+          <g data-lavish-node="mdx" data-lavish-kind="backend">
+            <rect x="624" y="88" width="148" height="64" rx="6" fill="#f5f5f5" />
+            <rect x="624" y="88" width="148" height="64" rx="6" fill="#ffffff" stroke="#2d3142" />
+            <text x="698" y="116" fill="#2d3142" font-size="12" font-weight="600" text-anchor="middle">MDX Bundle</text>
+            <text
+              x="698"
+              y="132"
+              fill="#4f5d75"
+              font-size="9"
+              font-family="'Geist Mono', ui-monospace, monospace"
+              text-anchor="middle"
+            >
+              src/content/*.mdx
+            </text>
+          </g>
+          <g data-lavish-node="cms" data-lavish-kind="store">
+            <rect x="624" y="288" width="148" height="64" rx="6" fill="#f5f5f5" />
+            <rect x="624" y="288" width="148" height="64" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" />
+            <text x="698" y="316" fill="#2d3142" font-size="12" font-weight="600" text-anchor="middle">
+              Content CMS
+            </text>
+            <text
+              x="698"
+              y="332"
+              fill="#4f5d75"
+              font-size="9"
+              font-family="'Geist Mono', ui-monospace, monospace"
+              text-anchor="middle"
+            >
+              assets · og images
+            </text>
+          </g>
+        </svg>
+      </div>
+
+      <ol class="steps">
+        <li>
+          <strong>Edit diagram.</strong> Click the button above the diagram. It opens as a whiteboard: move, rename,
+          delete, connect, and group components, or add one from the <strong>Add component</strong> palette.
+        </li>
+        <li>
+          <strong>Add changes.</strong> The edits become one queued change set, such as "Add node Redis (kind store) in
+          zone Content" or "Remove edge Astro Origin -> Content CMS". Remove it from the queue if you change your mind.
+        </li>
+        <li>
+          <strong>Send to Agent.</strong> The agent gets the change lines plus the same changes as JSON on
+          <code>target.changes</code>, and redraws this SVG to match.
+        </li>
+      </ol>
+    </main>
+  </body>
+</html>

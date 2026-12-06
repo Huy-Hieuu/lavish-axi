@@ -1036,14 +1036,46 @@ export function createArtifactSdk(
   // container is replaced, at view time only, by a nested sandboxed iframe
   // hosting the Excalidraw whiteboard frame - the artifact file keeps its
   // Mermaid source and still renders plain diagrams when opened standalone or
-  // exported. The index of the container among `.mermaid` elements in document
+  // exported. The index of the container among diagram elements (`.mermaid`
+  // containers and diagram-design `svg[data-lavish-diagram]`) in document
   // order is the diagram's identity; the server recovers the matching source
   // from the artifact file. This SDK owns their lifecycle during fullscreen
   // transitions.
   const whiteboardEmbeds = new Map(); // container -> { iframe, index }
 
-  function mermaidContainerIndex(container) {
-    return [...document.querySelectorAll(".mermaid")].indexOf(container);
+  function diagramIndexOf(element) {
+    return [...document.querySelectorAll(".mermaid, svg[data-lavish-diagram]")].indexOf(element);
+  }
+
+  // diagram-design SVGs stay exactly as authored. A small bar above each one
+  // offers "Edit diagram", which asks the chrome to open that diagram as a
+  // whiteboard in its overlay. Like the inline whiteboards, the bar exists only
+  // in the live view, never in the file. The button lives in a shadow root so
+  // its label never joins the artifact's own text (`innerText` of the figure
+  // that the DOM snapshot and annotations read).
+  const diagramEditBars = new WeakSet();
+  function addDiagramEditButtons() {
+    for (const svg of document.querySelectorAll("svg[data-lavish-diagram]")) {
+      if (diagramEditBars.has(svg) || svg.closest("[data-lavish-ui]")) continue;
+      diagramEditBars.add(svg);
+      const bar = document.createElement("div");
+      bar.setAttribute("data-lavish-ui", "diagram-edit");
+      bar.style.cssText = "display:flex;justify-content:flex-end;margin:0 0 6px";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Edit diagram";
+      button.title = "Edit this diagram and send the changes to the agent";
+      button.style.cssText =
+        "font:600 12px/1 system-ui,-apple-system,sans-serif;padding:6px 11px;border-radius:999px;" +
+        "border:1px solid rgba(128,128,128,.45);background:rgba(255,255,255,.9);color:#1f2937;cursor:pointer";
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        const index = diagramIndexOf(svg);
+        if (index >= 0) postArtifactMessage("lavish:editDiagram", { diagramIndex: index });
+      });
+      bar.attachShadow({ mode: "open" }).append(button);
+      svg.insertAdjacentElement("beforebegin", bar);
+    }
   }
 
   function whiteboardEmbedHeightPx(svgRect) {
@@ -1058,10 +1090,10 @@ export function createArtifactSdk(
     if (!container) return;
     const existing = whiteboardEmbeds.get(container);
     if (existing && existing.iframe.isConnected) {
-      existing.index = mermaidContainerIndex(container);
+      existing.index = diagramIndexOf(container);
       return;
     }
-    const index = mermaidContainerIndex(container);
+    const index = diagramIndexOf(container);
     if (index < 0) return;
     const rect = svg.getBoundingClientRect();
     // Mermaid renders asynchronously; a zero-ish rect means this svg has not
@@ -1126,6 +1158,7 @@ export function createArtifactSdk(
   });
 
   function enhanceMermaid() {
+    addDiagramEditButtons();
     for (const svg of findMermaidSvgs()) {
       embedWhiteboard(svg);
       if (mermaidViewports.has(svg)) continue;

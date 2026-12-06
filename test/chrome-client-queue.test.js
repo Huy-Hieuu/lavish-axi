@@ -6268,7 +6268,7 @@ test("chrome client ignores annotation mode toggles after the session ends", asy
 
 function whiteboardFetch(url) {
   if (url.includes("/whiteboard-channel")) return { ok: true };
-  if (url.includes("/mermaid-sources")) {
+  if (url.includes("/diagram-sources")) {
     return { ok: true, json: async () => ({ sources: [{ index: 0, source: "flowchart TD; A-->B", hash: "hash" }] }) };
   }
   return { ok: true, json: async () => ({ whiteboard: null }) };
@@ -6296,7 +6296,7 @@ test("Send & End waits for whiteboard feedback preparation already in flight", a
   const chrome = await createChromeHarness({
     fetchImpl: async (url, init = {}) => {
       posts.push({ url, body: init.body ? JSON.parse(init.body) : null });
-      if (String(url).includes("/whiteboard-channel") || String(url).includes("/mermaid-sources")) {
+      if (String(url).includes("/whiteboard-channel") || String(url).includes("/diagram-sources")) {
         return whiteboardFetch(url);
       }
       if (String(url).endsWith("/whiteboard/0") && init.method === "PUT") return sceneSave;
@@ -6342,6 +6342,74 @@ test("Send & End waits for whiteboard feedback preparation already in flight", a
   assert.equal(promptPost.body.prompts[0].tag, "whiteboard");
   assert.equal(whiteboard.posted.at(-1).type, "lavish-whiteboard:queueResult");
   assert.equal(whiteboard.posted.at(-1).ok, true);
+});
+
+test("Edit diagram opens a diagram-design SVG in the overlay and queues its change set", async () => {
+  const model = { type: "architecture", title: "Pipeline", nodes: [], edges: [], zones: [], skipped: { edges: 0 } };
+  const chrome = await createChromeHarness({
+    fetchImpl: async (url) => {
+      if (url.includes("/whiteboard-channel")) return { ok: true };
+      if (url.includes("/diagram-sources")) {
+        return {
+          ok: true,
+          json: async () => ({
+            sources: [
+              { index: 0, kind: "diagram-design", source: "<svg data-lavish-diagram></svg>", hash: "svg-hash", model },
+            ],
+          }),
+        };
+      }
+      if (url.endsWith("/whiteboard/0/feedback-files")) {
+        return { ok: true, json: async () => ({ scene_path: "/tmp/d.excalidraw", preview_path: "/tmp/d.png" }) };
+      }
+      return { ok: true, json: async () => ({ whiteboard: null }) };
+    },
+  });
+
+  chrome.sendFrameMessage({ type: "lavish:editDiagram", diagramIndex: 0 });
+  assert.equal(chrome.postedToFrame.at(-1).type, "lavish:suspendWhiteboard");
+  assert.match(chrome.element("whiteboardFrame").src, /^\/whiteboard-frame\?diagramIndex=0&key=abc$/);
+
+  chrome.sendWhiteboardMessage({ type: "lavish-whiteboard:ready", diagramIndex: 0, channelToken: "overlay-channel" });
+  await flushPromises();
+  await flushPromises();
+  const init = chrome.postedToWhiteboard.find((message) => message.type === "lavish-whiteboard:init");
+  assert.equal(init.kind, "diagram-design");
+  assert.deepEqual(init.model, model);
+
+  const changes = {
+    kind: "diagram-design",
+    nodes: { removed: [{ id: "cms", label: "Content CMS" }] },
+    edges: {
+      added: [{ from: { id: "api", label: "API" }, to: { id: null, label: "Redis" }, label: "", dashed: false }],
+    },
+  };
+  chrome.sendWhiteboardMessage({
+    type: "lavish-whiteboard:queueFeedback",
+    diagramIndex: 0,
+    channelId: "overlay-channel",
+    note: "Drop the CMS",
+    summaryLines: ['Remove node "Content CMS" (cms)', 'Add edge "API" (api) -> new node "Redis"'],
+    changes,
+    sourceHash: "svg-hash",
+    scene: { elements: [], appState: {}, files: {} },
+    pngDataUrl: "data:image/png;base64,AA==",
+  });
+  await flushPromises();
+  await flushPromises();
+  await flushPromises();
+
+  const [queued] = chrome.queued();
+  assert.equal(queued.text, "Diagram changes: diagram 1");
+  assert.equal(
+    queued.prompt,
+    "Drop the CMS\n\nDiagram changes to diagram 1 [diagram-design]:\n" +
+      '- Remove node "Content CMS" (cms)\n- Add edge "API" (api) -> new node "Redis"\n\n' +
+      "The same changes as JSON are on this prompt's target.changes." +
+      "\n\nEdited scene JSON: /tmp/d.excalidraw\nPNG preview: /tmp/d.png",
+  );
+  assert.equal(queued.target.diagramKind, "diagram-design");
+  assert.deepEqual(queued.target.changes, changes);
 });
 
 test("artifact relays cannot invoke whiteboard persistence", async () => {
@@ -6695,7 +6763,7 @@ test("whiteboard close stays responsive while overlay initialization is pending"
   let releaseOverlaySources;
   const chrome = await createChromeHarness({
     fetchImpl: async (url) => {
-      if (delayOverlaySources && url.includes("/mermaid-sources")) {
+      if (delayOverlaySources && url.includes("/diagram-sources")) {
         await new Promise((resolve) => {
           releaseOverlaySources = () => resolve();
         });
@@ -9129,7 +9197,7 @@ async function whiteboardInitWithLibraries({ librariesResponse, sourcesVersion }
   const chrome = await createChromeHarness({
     fetchImpl: async (url) => {
       if (String(url).includes("/whiteboard-libraries")) return librariesResponse();
-      if (String(url).includes("/mermaid-sources")) {
+      if (String(url).includes("/diagram-sources")) {
         return {
           ok: true,
           json: async () => ({

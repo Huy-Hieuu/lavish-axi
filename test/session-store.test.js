@@ -192,7 +192,9 @@ test("queued whiteboard prompts normalize the excalidraw-scene target to its fix
       scenePath: "/state/whiteboards/k/1.excalidraw",
       previewPath: "/state/whiteboards/k/1.png",
       imageFallback: false,
+      diagramKind: "mermaid",
       stats: { added: 1, removed: 0, moved: 2, relabeled: 0, drawn: 1 },
+      changes: null,
     });
   } finally {
     await rm(dir, { recursive: true, force: true });

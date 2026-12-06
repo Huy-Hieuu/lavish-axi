@@ -1284,6 +1284,8 @@ body.panel-resizing iframe {
 }
 .bubble-text {
   white-space: pre-wrap;
+  /* Local file paths in whiteboard notes have no break points. */
+  overflow-wrap: anywhere;
 }
 /* Consecutive items from one send sit closer, so a batch reads as a group. */
 .bubble.user + .bubble.user {

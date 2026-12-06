@@ -117,16 +117,46 @@ test("whiteboard channel tokens are signed, session bound, and short lived", () 
   assert.equal(isValidWhiteboardChannelToken(createWhiteboardChannelToken(secret, "", now), secret, "", now), false);
 });
 
-test("GET /api/:key/mermaid-sources preserves label breaks and returns ordered sources with hashes", async () => {
+test("GET /api/:key/diagram-sources preserves label breaks and returns ordered sources with hashes", async () => {
   const ctx = await startWhiteboardServer();
   try {
-    const data = await fetch(`${ctx.base}/api/${ctx.key}/mermaid-sources`).then((res) => res.json());
+    const data = await fetch(`${ctx.base}/api/${ctx.key}/diagram-sources`).then((res) => res.json());
     assert.equal(data.sources.length, 2);
     assert.equal(data.sources[0].index, 0);
     const expectedFlowchart = 'flowchart TD\n  A["OBJECTIVE:<br/>do the thing"] --> B{Ready?}';
     assert.equal(data.sources[0].source, expectedFlowchart);
     assert.equal(data.sources[0].hash, mermaidSourceHash(expectedFlowchart));
     assert.equal(data.sources[1].source, "sequenceDiagram\n  CLI->>Server: poll");
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("GET /api/:key/diagram-sources returns diagram-design models in the shared diagram order", async () => {
+  const svg =
+    '<svg data-lavish-diagram="architecture" viewBox="0 0 400 200">' +
+    '<g data-lavish-node="web"><rect x="10" y="10" width="120" height="60" stroke="#111"/><text x="70" y="44">Web</text></g>' +
+    '<g data-lavish-node="api"><rect x="250" y="10" width="120" height="60" stroke="#111"/><text x="310" y="44">API</text></g>' +
+    '<g data-lavish-edge="web->api"><line x1="130" y1="40" x2="250" y2="40" stroke="#111"/></g>' +
+    "</svg>";
+  const ctx = await startWhiteboardServer({ html: `<body>${svg}<div class="mermaid">graph TD; A-->B</div></body>` });
+  try {
+    const data = await fetch(`${ctx.base}/api/${ctx.key}/diagram-sources`).then((res) => res.json());
+    assert.deepEqual(
+      data.sources.map(({ index, kind }) => [index, kind]),
+      [
+        [0, "diagram-design"],
+        [1, "mermaid"],
+      ],
+    );
+    const [design, mermaid] = data.sources;
+    assert.match(design.source, /^<svg data-lavish-diagram="architecture"[^]*<\/svg>$/);
+    assert.equal(design.hash, mermaidSourceHash(design.source));
+    assert.deepEqual(
+      design.model.edges.map(({ from, to }) => [from, to]),
+      [["web", "api"]],
+    );
+    assert.equal(mermaid.model, undefined);
   } finally {
     await ctx.close();
   }
@@ -345,7 +375,7 @@ test("GET /api/whiteboard-libraries serves the user's libraries and refreshes on
   try {
     const empty = await fetch(`${ctx.base}/api/whiteboard-libraries`).then((res) => res.json());
     assert.deepEqual(empty.libraries, []);
-    const plainSources = await fetch(`${ctx.base}/api/${ctx.key}/mermaid-sources`).then((res) => res.json());
+    const plainSources = await fetch(`${ctx.base}/api/${ctx.key}/diagram-sources`).then((res) => res.json());
     assert.equal(plainSources.libraries_version, undefined, "no icon lines, no library snapshot to match");
 
     const libraryDir = path.join(ctx.dir, "excalidraw-libraries");
@@ -382,14 +412,14 @@ test("GET /api/whiteboard-libraries serves the user's libraries and refreshes on
   }
 });
 
-test("mermaid-sources hashes follow referenced library items only for icon diagrams", async () => {
+test("diagram-sources hashes follow referenced library items only for icon diagrams", async () => {
   const iconFlowchart = "flowchart LR\n  %% lavish-icon api aws-icons/Lambda\n  api[Orders API] --&gt; db[(Orders)]";
   const ctx = await startWhiteboardServer({
     html: `<!doctype html><html><body><pre class="mermaid">${iconFlowchart}</pre><pre class="mermaid">flowchart TD\n  A --&gt; B</pre></body></html>`,
   });
   try {
     const hashes = () =>
-      fetch(`${ctx.base}/api/${ctx.key}/mermaid-sources`)
+      fetch(`${ctx.base}/api/${ctx.key}/diagram-sources`)
         .then((res) => res.json())
         .then((data) => data.sources.map((source) => source.hash));
     const [withoutLibrary, plain] = await hashes();
@@ -400,7 +430,7 @@ test("mermaid-sources hashes follow referenced library items only for icon diagr
     await mkdir(libraryDir);
     await writeFile(path.join(libraryDir, "aws-icons.excalidrawlib"), libraryFile([["Lambda", 10]]));
     const versions = async () => {
-      const sources = await fetch(`${ctx.base}/api/${ctx.key}/mermaid-sources`).then((res) => res.json());
+      const sources = await fetch(`${ctx.base}/api/${ctx.key}/diagram-sources`).then((res) => res.json());
       const libraries = await fetch(`${ctx.base}/api/whiteboard-libraries`).then((res) => res.json());
       return [sources.libraries_version, libraries.version];
     };
